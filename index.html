@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thread City: The Life Cycle of a Java Thread | Avinash Reddy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --ink:#1b1f2a; --muted:#545b6b; --paper:#fbf8f1; --line:#e3ddd0;
+  --blue:#2f5fd0; --orange:#d9661f; --green:#2e8b57; --red:#c0362c; --purple:#7a4cc2;
+  --road:#3d4250;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.5}
+header{max-width:1320px;margin:0 auto;padding:28px 24px 8px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
+.eyebrow{font-size:12px;letter-spacing:.12em;font-weight:700;color:var(--blue);text-transform:uppercase}
+h1{font-family:Fredoka,sans-serif;font-size:clamp(32px,4.4vw,52px);line-height:1.05;margin:6px 0 8px}
+h1 span{color:var(--orange)}
+.lede{margin:0;max-width:760px;color:var(--muted);font-size:16px}
+.author{margin-left:auto;text-align:right;font-size:14px;color:var(--muted)}
+.author b{display:block;font-size:17px;color:var(--ink)}
+main{max-width:1320px;margin:0 auto;padding:12px 24px 40px}
+.stage{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.scene-wrap{flex:999 1 720px;min-width:0;background:#fff;border:1px solid var(--line);border-radius:20px;padding:12px;position:relative}
+svg.scene{width:100%;height:auto;display:block}
+.panel{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}
+.card h2{font-family:Fredoka,sans-serif;font-size:20px;margin:0 0 10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:2px solid transparent;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer;background:#f1ede4;color:var(--ink);min-height:40px;display:flex;align-items:center;gap:8px}
+.chip .dot{width:12px;height:12px;border-radius:50%}
+.chip[aria-pressed="true"]{border-color:var(--ink);background:#fff}
+.state-line{margin:10px 0 0;font-size:14px;color:var(--muted)}
+.state-line code{font-family:"JetBrains Mono",monospace;color:var(--ink);font-weight:600}
+.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.act{font-family:"JetBrains Mono",monospace;font-size:13px;font-weight:600;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid #cfd6e4;background:#f5f8ff;color:#1d3f91;cursor:pointer;min-height:44px}
+.act small{display:block;font-family:Inter,sans-serif;font-weight:500;font-size:11.5px;color:var(--muted)}
+.act:hover:not(:disabled){background:#e8efff}
+.act:disabled{opacity:.38;cursor:not-allowed}
+.act.warn{background:#fff4ec;border-color:#f0c9ab;color:#9a3f0c}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font-weight:700;font-size:14px;border-radius:12px;padding:10px 16px;border:0;cursor:pointer;min-height:44px}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.ghost{background:#f1ede4;color:var(--ink)}
+label.toggle{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted);cursor:pointer}
+.narration{font-size:15px;min-height:48px;margin:10px 0 0;color:var(--ink)}
+.console{background:#151922;color:#dfe5f2;border-radius:14px;padding:12px 14px;font-family:"JetBrains Mono",monospace;font-size:12.5px;height:220px;overflow:auto}
+.console div{padding:3px 0;border-bottom:1px solid #232938}
+.console .c{color:#8792a8}
+.console .x{color:#ff8a7a}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+th{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+td code{font-family:"JetBrains Mono",monospace;font-weight:600}
+.toast{position:absolute;left:50%;top:18px;transform:translate(-50%,-20px);background:var(--red);color:#fff;padding:12px 18px;border-radius:12px;font-family:"JetBrains Mono",monospace;font-size:13px;opacity:0;pointer-events:none;transition:.3s;max-width:90%;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.info{background:var(--ink)}
+.car{transition:transform .9s cubic-bezier(.5,0,.25,1);cursor:pointer}
+.car .ring{opacity:0;transition:opacity .2s}
+.car.sel .ring{opacity:1}
+.car .key,.car .tmr{opacity:0;transition:opacity .3s}
+.car.haskey .key{opacity:1}
+.car.timing .tmr{opacity:1}
+.car.dead{opacity:.85}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.car.running .body{animation:bob .5s infinite}
+@keyframes ring{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+.bell{transform-origin:50% 0;transform-box:fill-box}
+.bell.on{animation:ring .5s 3}
+h3.sec{font-family:Fredoka,sans-serif;font-size:26px;margin:36px 0 6px}
+.sub{color:var(--muted);margin:0 0 16px}
+.key-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.kc{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;border-top:6px solid var(--c)}
+.kc .st{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:13px;color:var(--c)}
+.kc h4{font-family:Fredoka,sans-serif;font-size:19px;margin:2px 0 6px}
+.kc p{margin:0 0 8px;font-size:14px;color:var(--muted)}
+.kc pre{margin:0;background:#f5f2ea;border-radius:8px;padding:8px 10px;font-family:"JetBrains Mono",monospace;font-size:12px;white-space:pre-wrap}
+.twocol{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.codebox{background:#151922;color:#dfe5f2;border-radius:14px;padding:16px;font-family:"JetBrains Mono",monospace;font-size:12.5px;line-height:1.6;white-space:pre;overflow-x:auto}
+.codebox .c{color:#8792a8}.codebox .k{color:#8fb6ff}.codebox .s{color:#ffc48a}
+.facts{margin:0;padding-left:18px;font-size:14.5px}
+.facts li{margin-bottom:8px}
+footer{max-width:1320px;margin:0 auto;padding:16px 24px 40px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="eyebrow">CS3101 · Object-Oriented Programming in Java · Illustration Assignment</div>
+    <h1>Thread City: <span>a day in the life of a Java thread</span></h1>
+    <p class="lede">Every Java thread is a car. The CPU is a one-lane bridge, the scheduler is the traffic officer, and a <code>synchronized</code> lock is the only key to a gate. Click a car, call a method, and watch it move through all six <code>Thread.State</code> values.</p>
+  </div>
+  <div class="author"><b>Avinash Reddy</b>SE24UCSE195 · B.Tech CSE<br>Mahindra University</div>
+</header>
+
+<main>
+<div class="stage">
+  <div class="scene-wrap">
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <svg class="scene" viewBox="0 0 1200 740" role="img" aria-label="Illustrated city map of the Java thread life cycle. Cars move between the Garage (NEW), Waiting Lane (READY), CPU Bridge (RUNNING), Finish Line (TERMINATED), Locked Gate (BLOCKED), Waiting Room (WAITING) and Parking Meters (TIMED_WAITING).">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#8a8370"/></marker>
+        <pattern id="checker" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#fff"/><rect width="8" height="8" fill="#1b1f2a"/><rect x="8" y="8" width="8" height="8" fill="#1b1f2a"/></pattern>
+        <pattern id="water" width="40" height="12" patternUnits="userSpaceOnUse"><path d="M0 6 Q10 0 20 6 T40 6" fill="none" stroke="#9cc8ee" stroke-width="2"/></pattern>
+      </defs>
+
+      <!-- sky / ground -->
+      <rect x="0" y="0" width="1200" height="740" fill="#eef6e9"/>
+      <rect x="0" y="0" width="1200" height="210" fill="#e5f0fb"/>
+      <circle cx="1110" cy="64" r="34" fill="#ffd36b"/>
+      <g fill="#fff"><ellipse cx="180" cy="70" rx="58" ry="18"/><ellipse cx="220" cy="58" rx="40" ry="18"/><ellipse cx="900" cy="96" rx="50" ry="15"/><ellipse cx="934" cy="86" rx="32" ry="14"/></g>
+
+      <!-- scheduler booth -->
+      <g transform="translate(600,40)">
+        <rect x="0" y="40" width="230" height="110" rx="14" fill="#fff" stroke="#1b1f2a" stroke-width="2"/>
+        <rect x="-8" y="28" width="246" height="22" rx="6" fill="#2f5fd0"/>
+        <text x="115" y="44" text-anchor="middle" font-family="Fredoka, system-ui, sans-serif" font-size="14" fill="#fff" font-weight="600">THREAD SCHEDULER</text>
+        <!-- officer -->
+        <circle cx="48" cy="80" r="14" fill="#f2c49b"/>
+        <rect x="34" y="62" width="28" height="9" rx="3" fill="#1b1f2a"/>
+        <rect x="36" y="94" width="24" height="40" rx="8" fill="#2f5fd0"/>
+        <path d="M60 104 L84 88" stroke="#2f5fd0" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="86" cy="86" r="5" fill="#f2c49b"/>
+        <text x="100" y="80" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#1b1f2a" font-weight="700">Who drives next?</text>
+        <text x="100" y="98" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#545b6b">picks from READY,</text>
+        <text x="100" y="113" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#545b6b">priority is a hint,</text>
+        <text x="100" y="128" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#545b6b">can preempt anytime</text>
+      </g>
+      <path d="M715 190 V228" stroke="#8a8370" stroke-width="2" stroke-dasharray="5 5"/>
+
+      <!-- ZONES (top row) -->
+      <!-- NEW garage -->
+      <g>
+        <rect x="20" y="250" width="180" height="200" rx="16" fill="#eef0f4" stroke="#8a93a3" stroke-width="2"/>
+        <text x="36" y="276" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" font-weight="700" fill="#4c5566">NEW</text>
+        <text x="36" y="294" font-family="Fredoka, system-ui, sans-serif" font-size="16" fill="#1b1f2a">The Garage</text>
+        <g transform="translate(150,262)"><path d="M0 14 L18 2 L36 14 V40 H0 Z" fill="#cfd4de"/><rect x="7" y="20" width="22" height="20" fill="#8a93a3"/><path d="M7 26 H29 M7 32 H29" stroke="#cfd4de" stroke-width="1.5"/></g>
+      </g>
+      <!-- READY lane -->
+      <g>
+        <rect x="260" y="250" width="270" height="200" rx="16" fill="#e7eefc" stroke="#2f5fd0" stroke-width="2"/>
+        <text x="276" y="276" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" font-weight="700" fill="#2f5fd0">RUNNABLE · ready</text>
+        <text x="276" y="294" font-family="Fredoka, system-ui, sans-serif" font-size="16" fill="#1b1f2a">The Waiting Lane</text>
+        <rect x="268" y="326" width="254" height="64" rx="8" fill="#5b6070"/>
+        <path d="M276 358 H514" stroke="#fff" stroke-width="2" stroke-dasharray="12 10"/>
+        <text x="276" y="426" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#545b6b">queued, engine on, waiting for the bridge</text>
+      </g>
+      <!-- RUNNING bridge -->
+      <g>
+        <rect x="590" y="230" width="250" height="240" rx="16" fill="#e7eefc" stroke="#2f5fd0" stroke-width="3"/>
+        <text x="606" y="256" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" font-weight="700" fill="#2f5fd0">RUNNABLE · running</text>
+        <text x="606" y="274" font-family="Fredoka, system-ui, sans-serif" font-size="16" fill="#1b1f2a">The CPU Bridge</text>
+        <rect x="598" y="380" width="234" height="60" fill="url(#water)"/>
+        <rect x="598" y="372" width="234" height="10" fill="#c9d6ee"/>
+        <path d="M612 372 Q650 300 690 372 M690 372 Q730 300 770 372 M770 372 Q800 318 818 372" fill="none" stroke="#9aa9c8" stroke-width="4"/>
+        <rect x="598" y="318" width="234" height="56" rx="6" fill="#5b6070"/>
+        <g transform="translate(784,284)"><rect width="34" height="26" rx="4" fill="#1b1f2a"/><rect x="7" y="6" width="20" height="14" rx="2" fill="#7fb0ff"/><text x="17" y="17" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" font-weight="700" fill="#1b1f2a">CPU</text></g>
+        <text x="606" y="460" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#545b6b">one lane: only one thread at a time</text>
+      </g>
+      <!-- TERMINATED finish -->
+      <g>
+        <rect x="900" y="250" width="280" height="200" rx="16" fill="#e9e6f3" stroke="#5a4f7a" stroke-width="2"/>
+        <text x="916" y="276" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" font-weight="700" fill="#5a4f7a">TERMINATED</text>
+        <text x="916" y="294" font-family="Fredoka, system-ui, sans-serif" font-size="16" fill="#1b1f2a">The Finish Line</text>
+        <rect x="910" y="316" width="260" height="20" fill="url(#checker)"/>
+        <path d="M1150 300 V240" stroke="#1b1f2a" stroke-width="3"/>
+        <rect x="1150" y="240" width="26" height="18" fill="url(#checker)" stroke="#1b1f2a"/>
+        <text x="916" y="440" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#545b6b">journey over, cannot start() again</text>
+      </g>
+
+      <!-- ZONES (bottom row) -->
+      <g>
+        <rect x="260" y="530" width="270" height="170" rx="16" fill="#fff0e4" stroke="#d9661f" stroke-width="2"/>
+        <text x="276" y="556" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" font-weight="700" fill="#b4510f">BLOCKED</text>
+        <text x="276" y="574" font-family="Fredoka, system-ui, sans-serif" font-size="16" fill="#1b1f2a">The Locked Gate</text>
+        <g stroke="#7a4a2a" stroke-width="4"><path d="M516 592 V690"/><path d="M524 592 V690"/></g>
+        <g id="padlock" transform="translate(466,548)">
+          <path d="M8 14 V8 a10 10 0 0 1 20 0 V14" fill="none" stroke="#7a4a2a" stroke-width="4"/>
+          <rect x="2" y="13" width="32" height="24" rx="5" fill="#d9661f"/>
+          <circle cx="18" cy="24" r="3.5" fill="#fff"/>
+        </g>
+        <text id="lockText" x="510" y="604" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" fill="#7a4a2a">lock: free</text>
+      </g>
+      <g>
+        <rect x="590" y="530" width="250" height="170" rx="16" fill="#fff0e4" stroke="#d9661f" stroke-width="2"/>
+        <text x="606" y="556" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" font-weight="700" fill="#b4510f">WAITING</text>
+        <text x="606" y="574" font-family="Fredoka, system-ui, sans-serif" font-size="16" fill="#1b1f2a">The Waiting Room</text>
+        <g transform="translate(800,546)"><path class="bell" id="bell" d="M12 2 a10 10 0 0 1 10 10 v8 l4 4 H-2 l4 -4 v-8 a10 10 0 0 1 10 -10 z" fill="#ffc048" stroke="#9a6a00" stroke-width="1.5"/><circle cx="12" cy="27" r="3" fill="#9a6a00"/></g>
+        <text x="606" y="594" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#545b6b">until notify() or a joined thread ends</text>
+      </g>
+      <g>
+        <rect x="900" y="530" width="280" height="170" rx="16" fill="#fff0e4" stroke="#d9661f" stroke-width="2"/>
+        <text x="916" y="556" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" font-weight="700" fill="#b4510f">TIMED_WAITING</text>
+        <text x="916" y="574" font-family="Fredoka, system-ui, sans-serif" font-size="16" fill="#1b1f2a">The Parking Meters</text>
+        <g transform="translate(1140,544)"><rect x="6" y="20" width="6" height="30" fill="#6b7280"/><rect x="0" y="0" width="18" height="24" rx="5" fill="#9aa3b2"/><circle cx="9" cy="11" r="6" fill="#fff"/><path d="M9 11 V7 M9 11 H12" stroke="#1b1f2a" stroke-width="1.5"/></g>
+        <text x="916" y="594" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#545b6b">sleep(ms) · wait(ms) · join(ms)</text>
+      </g>
+
+      <!-- ROADS / transitions -->
+      <g stroke="#8a8370" stroke-width="2.5" fill="none" marker-end="url(#ah)">
+        <path d="M200 360 H256"/>
+        <path d="M530 338 H586"/>
+        <path d="M590 382 H534"/>
+        <path d="M840 360 H896"/>
+      </g>
+      <g stroke="#8a8370" stroke-width="2.5" fill="none">
+        <path d="M715 470 V500"/>
+        <path d="M395 500 H1040"/>
+      </g>
+      <g stroke="#8a8370" stroke-width="2.5" fill="none" marker-end="url(#ah)">
+        <path d="M395 500 V526"/><path d="M715 500 V526"/><path d="M1040 500 V526"/>
+        <path d="M395 700 V718 H236 V420 H256" stroke-dasharray="7 6"/>
+      </g>
+      <g stroke="#8a8370" stroke-width="2.5" fill="none" stroke-dasharray="7 6"><path d="M715 700 V718"/><path d="M1040 700 V718 H395"/></g>
+      <g font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="600">
+        <rect x="200" y="336" width="58" height="18" rx="9" fill="#1b1f2a"/><text x="229" y="349" text-anchor="middle" fill="#fff">start()</text>
+        <rect x="524" y="314" width="70" height="18" rx="9" fill="#1b1f2a"/><text x="559" y="327" text-anchor="middle" fill="#fff">dispatch</text>
+        <rect x="526" y="390" width="66" height="18" rx="9" fill="#1b1f2a"/><text x="559" y="403" text-anchor="middle" fill="#fff">yield()</text>
+        <rect x="830" y="336" width="80" height="18" rx="9" fill="#1b1f2a"/><text x="870" y="349" text-anchor="middle" fill="#fff">run() ends</text>
+        <rect x="300" y="482" width="190" height="18" rx="9" fill="#d9661f"/><text x="395" y="495" text-anchor="middle" fill="#fff">synchronized, lock taken</text>
+        <rect x="620" y="482" width="96" height="18" rx="9" fill="#d9661f"/><text x="668" y="495" text-anchor="middle" fill="#fff">wait() join()</text>
+        <rect x="985" y="482" width="110" height="18" rx="9" fill="#d9661f"/><text x="1040" y="495" text-anchor="middle" fill="#fff">sleep(ms)</text>
+      </g>
+      <text x="560" y="734" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#6b604a">back to READY: lock released · notify() · timer ends · joined thread finishes</text>
+
+      <!-- cars inserted by script -->
+      <g id="cars"></g>
+    </svg>
+  </div>
+
+  <div class="panel">
+    <div class="card">
+      <h2>1 · Pick a thread</h2>
+      <div class="chips" id="chips"></div>
+      <p class="state-line" id="stateLine"></p>
+    </div>
+    <div class="card">
+      <h2>2 · Call a method</h2>
+      <div class="actions" id="actions"></div>
+      <div class="row" style="margin-top:12px;justify-content:space-between">
+        <label class="toggle"><input type="checkbox" id="auto" checked> Scheduler auto-dispatches</label>
+        <button class="btn ghost" id="reset">Reset city</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Or watch the story</h2>
+      <div class="row"><button class="btn primary" id="story">▶ Play the guided story</button><button class="btn ghost" id="stop" hidden>Stop</button></div>
+      <p class="narration" id="narration">Three cars, three threads. Press play and the story walks through every state, including the classic exam traps.</p>
+    </div>
+  </div>
+</div>
+
+<div class="stage" style="margin-top:20px">
+  <div class="card" style="flex:2 1 520px;min-width:0">
+    <h2>Java console: what your code just did</h2>
+    <div class="console" id="console" aria-live="polite"></div>
+  </div>
+  <div class="card" style="flex:1 1 320px;min-width:0">
+    <h2>t.getState() right now</h2>
+    <table><thead><tr><th>Thread</th><th>getState()</th><th>Lock</th></tr></thead><tbody id="tbl"></tbody></table>
+    <p class="state-line">Java has no READY or RUNNING constant. Both phases report <code>RUNNABLE</code>; only the scheduler knows the difference.</p>
+  </div>
+</div>
+
+<h3 class="sec">The map key: city metaphor ↔ Java</h3>
+<p class="sub">Each place in Thread City is one value of the <code>java.lang.Thread.State</code> enum.</p>
+<div class="key-grid">
+  <div class="kc" style="--c:#4c5566"><div class="st">NEW</div><h4>The Garage</h4><p>The car is built but the engine has never started. The Thread object exists; no OS thread yet.</p><pre>Thread t = new Thread(task);</pre></div>
+  <div class="kc" style="--c:#2f5fd0"><div class="st">RUNNABLE (ready)</div><h4>The Waiting Lane</h4><p>Engine on, queued for the bridge. Eligible to run, waiting for the scheduler to pick it.</p><pre>t.start();</pre></div>
+  <div class="kc" style="--c:#2f5fd0"><div class="st">RUNNABLE (running)</div><h4>The CPU Bridge</h4><p>One lane, one car. The thread is executing its run() method on the CPU.</p><pre>public void run() { ... }</pre></div>
+  <div class="kc" style="--c:#d9661f"><div class="st">BLOCKED</div><h4>The Locked Gate</h4><p>The gate (a monitor) has one key. A car that wants in while another holds the key waits here.</p><pre>synchronized (lock) { ... }</pre></div>
+  <div class="kc" style="--c:#d9661f"><div class="st">WAITING</div><h4>The Waiting Room</h4><p>Parked with no deadline, waiting for a bell: notify(), notifyAll(), or the end of a joined thread.</p><pre>lock.wait();   other.join();</pre></div>
+  <div class="kc" style="--c:#d9661f"><div class="st">TIMED_WAITING</div><h4>The Parking Meters</h4><p>Parked with a timer. Leaves when time runs out, or earlier if notified.</p><pre>Thread.sleep(3000);</pre></div>
+  <div class="kc" style="--c:#5a4f7a"><div class="st">TERMINATED</div><h4>The Finish Line</h4><p>run() returned or threw an uncaught exception. A finished car never drives again.</p><pre>t.start(); // again: exception</pre></div>
+</div>
+
+<h3 class="sec">The program behind the story</h3>
+<p class="sub">The guided story is this program, played slowly. Three threads share one lock.</p>
+<div class="twocol">
+<div class="codebox"><span class="k">public class</span> ThreadCity {
+  <span class="k">static final</span> Object lock = <span class="k">new</span> Object();
+
+  <span class="k">public static void</span> main(String[] args) <span class="k">throws</span> Exception {
+    Thread t1 = <span class="k">new</span> Thread(() -&gt; {
+      <span class="k">synchronized</span> (lock) {          <span class="c">// takes the key</span>
+        sleepQuietly(3000);         <span class="c">// TIMED_WAITING, keeps key</span>
+        waitQuietly();              <span class="c">// WAITING, gives key back</span>
+      }
+    }, <span class="s">"T1"</span>);
+    Thread t2 = <span class="k">new</span> Thread(() -&gt; {
+      <span class="k">synchronized</span> (lock) {          <span class="c">// BLOCKED until T1 waits</span>
+        lock.notify();              <span class="c">// rings T1's bell</span>
+      }
+    }, <span class="s">"T2"</span>);
+    Thread t3 = <span class="k">new</span> Thread(() -&gt; {
+      <span class="k">try</span> { t1.join(); }           <span class="c">// WAITING for T1 to finish</span>
+      <span class="k">catch</span> (InterruptedException e) {}
+    }, <span class="s">"T3"</span>);
+
+    System.out.println(t1.getState()); <span class="c">// NEW</span>
+    t1.start(); t2.start(); t3.start();
+  }
+}</div>
+<div class="card">
+  <h2>Traps the city teaches</h2>
+  <ul class="facts">
+    <li><b>sleep() keeps the key, wait() hands it back.</b> Watch T1 park at the meter while still holding the lock, so T2 stays stuck at the gate.</li>
+    <li><b>wait() needs the lock.</b> Calling it without holding the monitor throws <code>IllegalMonitorStateException</code>. Try it on a car with no key.</li>
+    <li><b>notify() does not mean "run now".</b> The woken thread must win the lock back first, so it often goes WAITING → BLOCKED → READY.</li>
+    <li><b>join() parks the caller,</b> not the target: T3 waits until T1 crosses the finish line.</li>
+    <li><b>start() twice is illegal.</b> A TERMINATED thread throws <code>IllegalThreadStateException</code>.</li>
+    <li><b>run() is not start().</b> Calling run() directly just executes on the current thread, no new car leaves the garage.</li>
+  </ul>
+</div>
+</div>
+</main>
+<footer>Avinash Reddy · SE24UCSE195 · CS3101 Object-Oriented Programming in Java · Mahindra University · Illustration Assignment: Java Multithreading, the Life Cycle of a Thread</footer>
+
+<script>
+(function(){
+const SVGNS="http://www.w3.org/2000/svg";
+const COLORS={T1:"#2f5fd0",T2:"#2e8b57",T3:"#c23b6b"};
+let threads=[], lockOwner=null, selected="T1", seq=0, auto=true, autoTimer=null, storyTimer=null, inStory=false;
+
+const ZONES={
+  NEW:(i)=>[75,304+i*48],
+  READY:(i)=>[440-i*85,338],
+  RUNNING:()=>[680,327],
+  TERMINATED:(i)=>[920+i*85,362],
+  BLOCKED:(i)=>[430-i*82,630],
+  WAITING:(i)=>[605+i*80,630],
+  TIMED_WAITING:(i)=>[915+i*85,630]
+};
+const NICE={NEW:"NEW",READY:"RUNNABLE",RUNNING:"RUNNABLE",BLOCKED:"BLOCKED",WAITING:"WAITING",TIMED_WAITING:"TIMED_WAITING",TERMINATED:"TERMINATED"};
+const $=id=>document.getElementById(id);
+const v=t=>t.id.toLowerCase();
+
+function el(tag,attrs,parent){const e=document.createElementNS(SVGNS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+
+function buildCars(){
+  const g=$("cars"); g.innerHTML="";
+  threads.forEach(t=>{
+    const c=el("g",{class:"car",id:"car-"+t.id,tabindex:"0",role:"button","aria-label":"Select thread "+t.id},g);
+    el("ellipse",{class:"ring",cx:35,cy:22,rx:46,ry:30,fill:"none",stroke:"#1b1f2a","stroke-width":2.5,"stroke-dasharray":"5 4"},c);
+    const b=el("g",{class:"body"},c);
+    el("rect",{x:14,y:0,width:40,height:18,rx:7,fill:COLORS[t.id]},b);
+    el("rect",{x:18,y:3,width:15,height:10,rx:2,fill:"#e3f2ff"},b);
+    el("rect",{x:36,y:3,width:14,height:10,rx:2,fill:"#e3f2ff"},b);
+    el("rect",{x:0,y:12,width:70,height:22,rx:9,fill:COLORS[t.id]},b);
+    el("circle",{cx:66,cy:20,r:3,fill:"#ffe27a"},b);
+    const tx=el("text",{x:30,y:28,"text-anchor":"middle","font-family":"JetBrains Mono, ui-monospace, monospace","font-size":11,"font-weight":700,fill:"#fff"},b); tx.textContent=t.id;
+    el("circle",{cx:16,cy:35,r:6.5,fill:"#1b1f2a"},b); el("circle",{cx:54,cy:35,r:6.5,fill:"#1b1f2a"},b);
+    el("circle",{cx:16,cy:35,r:2.5,fill:"#aab"},b); el("circle",{cx:54,cy:35,r:2.5,fill:"#aab"},b);
+    const k=el("g",{class:"key",transform:"translate(52,-16)"},c);
+    el("circle",{cx:7,cy:7,r:7,fill:"#ffc048",stroke:"#9a6a00","stroke-width":1.5},k);
+    el("path",{d:"M12 9 L24 21 M19 16 L22 13 M22 19 L25 16",stroke:"#9a6a00","stroke-width":2.5,"stroke-linecap":"round"},k);
+    const tm=el("g",{class:"tmr",transform:"translate(18,-26)"},c);
+    el("rect",{x:0,y:0,width:36,height:18,rx:9,fill:"#1b1f2a"},tm);
+    const tt=el("text",{x:18,y:13,"text-anchor":"middle","font-family":"JetBrains Mono, ui-monospace, monospace","font-size":11,"font-weight":700,fill:"#fff",id:"tm-"+t.id},tm); tt.textContent="3s";
+    c.addEventListener("click",()=>{select(t.id)});
+    c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select(t.id);}});
+  });
+}
+
+function reset(){
+  stopStory(true);
+  threads.forEach(t=>{if(t.timer)clearInterval(t.timer)});
+  threads=["T1","T2","T3"].map(id=>({id,state:"NEW",since:seq++,timer:null,remaining:0,joinTarget:null,waitingOnLock:false}));
+  lockOwner=null; selected="T1";
+  $("console").innerHTML="";
+  buildCars();
+  log("Thread t1 = new Thread(task, \"T1\"); // ×3","Three threads created. All NEW, parked in the garage.");
+  render();
+}
+
+function get(id){return threads.find(t=>t.id===id)}
+function moveTo(t,s){t.state=s;t.since=seq++;}
+
+function log(code,comment,isErr){
+  const d=document.createElement("div");
+  d.innerHTML=(isErr?'<span class="x"></span>':'<span></span>')+' <span class="c"></span>';
+  d.children[0].textContent=code; d.children[1].textContent=comment?("// "+comment):"";
+  const con=$("console"); con.prepend(d);
+  while(con.children.length>60)con.lastChild.remove();
+}
+let toastT=null;
+function toast(msg,info){const t=$("toast");t.textContent=msg;t.className="toast show"+(info?" info":"");clearTimeout(toastT);toastT=setTimeout(()=>t.className="toast"+(info?" info":""),3200);}
+
+function render(){
+  const groups={};
+  threads.slice().sort((a,b)=>a.since-b.since).forEach(t=>{(groups[t.state]=groups[t.state]||[]).push(t)});
+  threads.forEach(t=>{
+    const i=groups[t.state].indexOf(t); const [x,y]=ZONES[t.state](i);
+    const c=$("car-"+t.id);
+    c.style.transform=`translate(${x}px,${y}px)`;
+    c.classList.toggle("sel",t.id===selected);
+    c.classList.toggle("haskey",lockOwner===t.id);
+    c.classList.toggle("timing",t.state==="TIMED_WAITING");
+    c.classList.toggle("running",t.state==="RUNNING");
+    c.classList.toggle("dead",t.state==="TERMINATED");
+  });
+  $("lockText").textContent=lockOwner?("lock: held by "+lockOwner):"lock: free";
+  // chips
+  const ch=$("chips"); ch.innerHTML="";
+  threads.forEach(t=>{
+    const b=document.createElement("button"); b.className="chip"; b.setAttribute("aria-pressed",t.id===selected);
+    b.innerHTML=`<span class="dot" style="background:${COLORS[t.id]}"></span>${t.id}`;
+    b.onclick=()=>select(t.id); ch.appendChild(b);
+  });
+  const s=get(selected);
+  const phase=s.state==="READY"?" (ready, in the queue)":s.state==="RUNNING"?" (running on the CPU)":"";
+  $("stateLine").innerHTML=`${s.id}.getState() → <code>${NICE[s.state]}</code>${phase}${lockOwner===s.id?" · holds the lock":""}`;
+  // table
+  $("tbl").innerHTML=threads.map(t=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLORS[t.id]};margin-right:6px"></span>${t.id}</td><td><code>${NICE[t.state]}</code>${t.state==="READY"?" · ready":t.state==="RUNNING"?" · running":""}</td><td>${lockOwner===t.id?"holds it":"no"}</td></tr>`).join("");
+  renderActions();
+  scheduleAuto();
+}
+
+function select(id){selected=id;render();}
+
+function renderActions(){
+  const t=get(selected), box=$("actions"); box.innerHTML="";
+  const n=v(t);
+  const list=[];
+  if(t.state==="NEW"||t.state==="TERMINATED") list.push({code:`${n}.start();`,hint:t.state==="NEW"?"leave the garage":"try to restart it",fn:()=>doStart(t),warn:t.state==="TERMINATED"});
+  if(t.state==="READY") list.push({code:"scheduler picks",hint:"dispatch onto the CPU",fn:()=>doDispatch(t)});
+  if(t.state==="RUNNING"){
+    list.push({code:"Thread.yield();",hint:"step back into the queue",fn:()=>doYield(t)});
+    if(lockOwner===t.id) list.push({code:"} // exit sync",hint:"give the key back",fn:()=>doUnlock(t)});
+    else list.push({code:"synchronized(lock)",hint:"try to take the key",fn:()=>doLock(t)});
+    list.push({code:"Thread.sleep(3000);",hint:"park at a meter",fn:()=>doSleep(t)});
+    list.push({code:"lock.wait();",hint:lockOwner===t.id?"release key, wait for bell":"without the key?",fn:()=>doWait(t),warn:lockOwner!==t.id});
+    threads.filter(o=>o.id!==t.id).forEach(o=>list.push({code:`${v(o)}.join();`,hint:`wait for ${o.id} to finish`,fn:()=>doJoin(t,o)}));
+    list.push({code:"return; // run() ends",hint:"cross the finish line",fn:()=>doFinish(t)});
+  }
+  if(t.state==="WAITING"&&t.waitingOnLock) list.push({code:"lock.notify();",hint:"another thread rings the bell",fn:()=>doNotify(t)});
+  if(t.state==="WAITING"&&t.joinTarget) list.push({code:"(waiting...)",hint:`wakes when ${t.joinTarget} ends`,fn:null});
+  if(t.state==="TIMED_WAITING") list.push({code:"lock.notify();",hint:"only works if it called wait(ms)",fn:null},{code:"(meter running)",hint:"wakes when time is up",fn:null});
+  if(t.state==="BLOCKED") list.push({code:"(at the gate)",hint:`wakes when ${lockOwner} releases the lock`,fn:null});
+  list.forEach(a=>{
+    const b=document.createElement("button"); b.className="act"+(a.warn?" warn":"");
+    b.innerHTML=`<span></span><small></small>`; b.children[0].textContent=a.code; b.children[1].textContent=a.hint;
+    if(!a.fn||inStory) b.disabled=true; else b.onclick=a.fn;
+    box.appendChild(b);
+  });
+}
+
+/* ---------- transitions ---------- */
+function doStart(t){
+  if(t.state!=="NEW"){log(`${v(t)}.start();`,"java.lang.IllegalThreadStateException",true);toast(`Exception in thread "main" java.lang.IllegalThreadStateException: ${t.id} already finished, a thread can only be started once`);return;}
+  moveTo(t,"READY"); log(`${v(t)}.start();`,`${t.id}: NEW → RUNNABLE. Leaves the garage, joins the waiting lane.`); render();
+}
+function doDispatch(t){
+  if(t.state!=="READY")return;
+  const cur=threads.find(o=>o.state==="RUNNING");
+  if(cur){moveTo(cur,"READY");log("// scheduler preempts",`${cur.id} is pushed back to READY so ${t.id} can run.`);}
+  moveTo(t,"RUNNING"); log("// scheduler dispatches",`${t.id} gets the CPU bridge, run() executes. State still RUNNABLE.`); render();
+}
+function doYield(t){moveTo(t,"READY");log("Thread.yield();",`${t.id} offers the bridge back, rejoins the queue (a hint, the scheduler may ignore it).`);render();}
+function doLock(t){
+  if(lockOwner===null){lockOwner=t.id;log("synchronized (lock) {",`${t.id} takes the only key to the gate.`);}
+  else{moveTo(t,"BLOCKED");log("synchronized (lock) {",`${t.id}: lock held by ${lockOwner} → BLOCKED at the gate.`);}
+  render();
+}
+function releaseLock(){
+  lockOwner=null;
+  const nxt=threads.filter(o=>o.state==="BLOCKED").sort((a,b)=>a.since-b.since)[0];
+  if(nxt){lockOwner=nxt.id;moveTo(nxt,"READY");log("// monitor released",`${nxt.id} gets the key, BLOCKED → RUNNABLE.`);}
+}
+function doUnlock(t){log("} // end synchronized",`${t.id} hands the key back.`);releaseLock();render();}
+function doSleep(t){
+  moveTo(t,"TIMED_WAITING"); t.remaining=3;
+  log("Thread.sleep(3000);",`${t.id} → TIMED_WAITING for 3 s.${lockOwner===t.id?" Still holding the key!":""}`);
+  startTimer(t); render();
+}
+function startTimer(t){
+  if(t.timer)clearInterval(t.timer);
+  $("tm-"+t.id).textContent=t.remaining+"s";
+  t.timer=setInterval(()=>{
+    t.remaining--; $("tm-"+t.id).textContent=Math.max(t.remaining,0)+"s";
+    if(t.remaining<=0){clearInterval(t.timer);t.timer=null;if(t.state==="TIMED_WAITING"){moveTo(t,"READY");log("// sleep over",`${t.id}: TIMED_WAITING → RUNNABLE.`);render();}}
+  },1000);
+}
+function doWait(t){
+  if(lockOwner!==t.id){log("lock.wait();","java.lang.IllegalMonitorStateException",true);toast(`Exception in thread "${t.id}" java.lang.IllegalMonitorStateException: wait() called without owning the lock`);return;}
+  moveTo(t,"WAITING"); t.waitingOnLock=true; t.joinTarget=null;
+  log("lock.wait();",`${t.id} gives the key back and sits in the waiting room → WAITING.`);
+  releaseLock(); render();
+}
+function doNotify(t){
+  t.waitingOnLock=false; const b=$("bell"); b.classList.remove("on"); void b.getBBox(); b.classList.add("on");
+  if(lockOwner===null){lockOwner=t.id;moveTo(t,"READY");log("lock.notify();",`Bell rings for ${t.id}. Key is free, so WAITING → RUNNABLE.`);}
+  else{moveTo(t,"BLOCKED");log("lock.notify();",`Bell rings for ${t.id}, but ${lockOwner} holds the key → BLOCKED until it is released.`);}
+  render();
+}
+function doJoin(t,o){
+  if(o.state==="TERMINATED"){log(`${v(o)}.join();`,`${o.id} already finished, join() returns at once.`);toast(`${o.id} is already TERMINATED, so join() returns immediately`,true);return;}
+  moveTo(t,"WAITING"); t.joinTarget=o.id; t.waitingOnLock=false;
+  log(`${v(o)}.join();`,`${t.id} → WAITING until ${o.id} reaches the finish line.`); render();
+}
+function doFinish(t){
+  if(lockOwner===t.id){log("} // end synchronized",`${t.id} hands the key back on the way out.`);releaseLock();}
+  moveTo(t,"TERMINATED"); log("// run() returns",`${t.id} → TERMINATED. Journey over.`);
+  threads.filter(o=>o.state==="WAITING"&&o.joinTarget===t.id).forEach(o=>{o.joinTarget=null;moveTo(o,"READY");log(`// ${v(t)}.join() returns`,`${o.id}: WAITING → RUNNABLE.`);});
+  render();
+}
+
+function scheduleAuto(){
+  if(!auto||inStory||autoTimer)return;
+  if(threads.some(t=>t.state==="RUNNING"))return;
+  const r=threads.filter(t=>t.state==="READY").sort((a,b)=>a.since-b.since)[0];
+  if(!r)return;
+  autoTimer=setTimeout(()=>{autoTimer=null;if(!auto||inStory)return;if(threads.some(t=>t.state==="RUNNING"))return;const rr=threads.filter(t=>t.state==="READY").sort((a,b)=>a.since-b.since)[0];if(rr)doDispatch(rr);},900);
+}
+
+/* ---------- guided story ---------- */
+const S=id=>get(id);
+const story=[
+ ["Three threads are created with new Thread(...). They sit in the garage: NEW.",()=>{}],
+ ["t1.start(): T1's engine starts and it joins the waiting lane. Now RUNNABLE.",()=>doStart(S("T1"))],
+ ["T2 and T3 start too. Three cars queue for a one-lane bridge.",()=>{doStart(S("T2"));doStart(S("T3"));}],
+ ["The scheduler waves T1 onto the CPU bridge. Its run() method begins.",()=>doDispatch(S("T1"))],
+ ["T1 enters synchronized(lock) and takes the only key to the gate.",()=>doLock(S("T1"))],
+ ["T1 calls Thread.sleep(3000): it parks at a meter, TIMED_WAITING. Notice it keeps the key!",()=>doSleep(S("T1"))],
+ ["The bridge is free, so T2 gets the CPU.",()=>doDispatch(S("T2"))],
+ ["T2 tries synchronized(lock), but T1 still holds the key. T2 is BLOCKED at the gate.",()=>doLock(S("T2"))],
+ ["T1's meter ran out, so it is back in the lane. Now T3 drives onto the bridge.",()=>doDispatch(S("T3"))],
+ ["T3 calls t1.join(): it will wait, with no deadline, until T1 finishes. WAITING.",()=>doJoin(S("T3"),S("T1"))],
+ ["T1 is dispatched again, still carrying the key.",()=>doDispatch(S("T1"))],
+ ["T1 calls lock.wait(): it hands back the key and goes to the waiting room. T2 grabs the key, BLOCKED → RUNNABLE.",()=>doWait(S("T1"))],
+ ["T2 crosses the bridge, holding the key.",()=>doDispatch(S("T2"))],
+ ["T2 calls lock.notify(). T1's bell rings, but T2 holds the key, so T1 moves WAITING → BLOCKED.",()=>doNotify(S("T1"))],
+ ["T2 leaves its synchronized block. The key passes to T1: BLOCKED → RUNNABLE.",()=>doUnlock(S("T2"))],
+ ["T2's run() returns. TERMINATED.",()=>doFinish(S("T2"))],
+ ["T1 drives onto the bridge one last time.",()=>doDispatch(S("T1"))],
+ ["T1 finishes, returning the key. Its join() wakes T3: WAITING → RUNNABLE.",()=>doFinish(S("T1"))],
+ ["T3 gets the bridge.",()=>doDispatch(S("T3"))],
+ ["T3 finishes. Every thread is TERMINATED.",()=>doFinish(S("T3"))],
+ ["Trap: calling t3.start() again. A thread can only be started once.",()=>{selected="T3";doStart(S("T3"));render();}],
+ ["That's the whole life cycle. Now take the wheel: pick a car and call methods yourself.",()=>{}]
+];
+function playStory(){
+  reset(); inStory=true; $("story").hidden=true; $("stop").hidden=false;
+  let i=0;
+  const step=()=>{
+    if(!inStory)return;
+    if(i>=story.length){stopStory();return;}
+    const [say,fn]=story[i++]; $("narration").textContent=`Step ${i}/${story.length}: ${say}`; fn(); render();
+    storyTimer=setTimeout(step,i===6?2600:2900);
+  };
+  step();
+}
+function stopStory(silent){
+  inStory=false; clearTimeout(storyTimer); $("story").hidden=false; $("stop").hidden=true;
+  if(!silent)render();
+}
+
+$("auto").addEventListener("change",e=>{auto=e.target.checked;render();});
+$("reset").addEventListener("click",()=>{reset();$("narration").textContent="City reset. Three new cars in the garage.";});
+$("story").addEventListener("click",playStory);
+$("stop").addEventListener("click",()=>{stopStory();$("narration").textContent="Story stopped. You have the wheel.";});
+
+reset();
+})();
+</script>
+</body>
+</html>
